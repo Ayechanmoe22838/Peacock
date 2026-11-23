@@ -40,8 +40,8 @@ server {
         try_files $uri =404;
     }
 
-    # Frontend Healthcheck for Railway Monitoring
-    location = /healthz {
+    # Frontend Healthcheck for Railway Monitoring (supports both /health and /healthz)
+    location ~ ^/(health|healthz)$ {
         access_log off;
         default_type application/json;
         return 200 '{"status":"healthy","service":"peacock-frontend"}\n';

@@ -11,8 +11,11 @@ from app.core.database import engine, Base
 import app.models  # ensure models loaded
 from app.routers import auth, public, customer, admin
 
-# Create tables if not present
-Base.metadata.create_all(bind=engine)
+# Create tables if not present (safely wrapped so startup never crashes if DB is initializing)
+try:
+    Base.metadata.create_all(bind=engine)
+except Exception as e:
+    print(f"Notice: Initial table verification postponed to entrypoint: {e}")
 
 app = FastAPI(
     title=settings.PROJECT_NAME,

@@ -68,10 +68,12 @@ class Settings(BaseSettings):
             raw_url = f"mysql+pymysql://{user}:{password}@{host}:{port}/{database}"
 
         # If Railway private domain mysql.railway.internal is specified but unreachable locally,
-        # fallback to local database for local development/testing outside Railway
-        if "mysql.railway.internal" in raw_url:
+        # fallback to local database ONLY when running locally outside Railway/Docker
+        is_railway = any(k.startswith("RAILWAY_") for k in os.environ) or os.environ.get("PORT") is not None
+        if not is_railway and "mysql.railway.internal" in raw_url:
             try:
-                socket.gethostbyname("mysql.railway.internal")
+                # Use getaddrinfo to support IPv4 and IPv6 resolution
+                socket.getaddrinfo("mysql.railway.internal", 3306)
             except Exception:
                 raw_url = os.environ.get("LOCAL_DATABASE_URL") or self.LOCAL_DATABASE_URL
 
