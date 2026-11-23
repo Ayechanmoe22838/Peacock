@@ -43,14 +43,13 @@ app.include_router(public.router)
 app.include_router(customer.router)
 app.include_router(admin.router)
 
-# Healthcheck Endpoint for Docker / Railway
-@app.get("/health", tags=["Health"])
+# Healthcheck Endpoint for Railway and Docker
+@app.get("/health", tags=["System"])
 async def health_check():
     return {
         "status": "healthy",
-        "service": "PEACOCK Wedding Management System",
-        "version": "1.0.0",
-        "database": "connected"
+        "service": "peacock",
+        "version": "1.0.0"
     }
 
 # Custom 404 Error Handler

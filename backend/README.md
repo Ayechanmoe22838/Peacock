@@ -1,73 +1,63 @@
-# Backend Architecture & Deployment – PEACOCK
+# Backend Deployment & Docker Guide – PEACOCK
 
-This folder contains the Docker and deployment configuration for the **PEACOCK** backend application service.
-
----
-
-## 🏗️ Architecture Overview
-
-The backend is built with **FastAPI**, **SQLAlchemy 2.0 ORM**, **PyMySQL**, **Pydantic v2**, and **Alembic**:
-
-- `app/main.py`: Main FastAPI application, middleware, static/media mounts, and healthcheck `/health`.
-- `app/core/`: Application configuration (`config.py`), database engine (`database.py`), Fernet phone encryption (`encryption.py`), and RBAC security (`security.py`).
-- `app/models/`: 22 normalized relational models.
-- `app/schemas/`: Pydantic request and response schemas.
-- `app/routers/`: Route controllers (`auth`, `public`, `customer`, `admin`).
-- `app/services/`: Core business logic services (`booking_service`, `payment_service`, `budget_service`, `report_service`, `encryption_service`, `notification_service`).
-- `alembic/`: Database migrations.
-- `scripts/wait_for_db.py`: Database readiness probe before running migrations.
-- `scripts/seed_data.py`: Idempotent database seeder (initializes Admin, Cherry, Venues, Menus, Invitation Cards).
+This directory contains the production-ready Docker and Railway deployment configurations for the **PEACOCK** FastAPI backend service.
 
 ---
 
-## 🐳 Docker Deployment
+## 📁 Architecture Overview
 
-### Building the Image Locally
+- `Dockerfile`: Multi-stage Python 3.11-slim container with PostgreSQL and MySQL client libraries, healthchecks, and cached package installation.
+- `entrypoint.sh`: Auto-retries database connection, runs Alembic migrations, seeds default accounts and wedding catalogs if the database is fresh, and launches Uvicorn on dynamic `$PORT`.
+- `railway.json`: Railway configuration defining Dockerfile build settings, healthchecks (`/health`), and restart policies.
+- `requirements.txt`: Python package dependencies including `psycopg2-binary`.
+- `run.py`: Local & container development entrypoint binding to `0.0.0.0:$PORT`.
+
+---
+
+## 🚀 Deploying to Railway (Backend Microservice)
+
+### Step 1: Create a Railway Project & Add PostgreSQL
+1. Go to your [Railway Dashboard](https://railway.app/).
+2. Click **New Project** → **Provision PostgreSQL**.
+3. Railway will provision a high-performance PostgreSQL 16 database.
+
+### Step 2: Deploy the Backend Service
+1. Click **+ New** → **GitHub Repo** and select this repository.
+2. Under the service **Settings**:
+   - **Root Directory**: Leave as `/` (or select `/backend`).
+   - **Dockerfile Path**: `backend/Dockerfile` (if root directory is `/`) or `Dockerfile` (if root is `/backend`).
+3. Under **Variables**, Railway automatically provides database credentials:
+   - `DATABASE_URL` (format: `postgresql://postgres:...` or `postgres://...`, auto-normalized)
+   - OR `POSTGRES_URL`
+   - OR individual variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`).
+4. Set optional variables:
+   - `SECRET_KEY`: `your-random-32-character-secret-key`
+   - `PROJECT_NAME`: `Peacock – Smart Wedding Reception Management System`
+
+### Step 3: Verify Deployment
+- Railway will perform a health check on `GET /health`.
+- The entrypoint script will automatically run migrations and seed:
+  - Admin account: `admin@peacock.com` / `AdminPassword123!`
+  - Customer account: `customer@peacock.com` / `CustomerPassword123!`
+  - 12 Myanmar & International Catering Menus
+  - 13 Wedding Invitation Card Templates
+  - Venues, Decor Styles, and Packages
+
+---
+
+## 🐳 Local Docker Run
+
+### Build Backend Image
 ```bash
 docker build -t peacock-backend -f backend/Dockerfile .
 ```
 
-### Running the Container
+### Run Backend Container
 ```bash
-docker run -p 8000:8000 \
-  -e DATABASE_URL="mysql+pymysql://root:root@host.docker.internal:3306/peacock_db?charset=utf8mb4" \
-  -e SECRET_KEY="peacock-secret-key-secure-wedding-system-2026" \
+docker run -d \
+  -p 8000:8000 \
   -e PORT=8000 \
+  -e DATABASE_URL="mysql+pymysql://root:root@host.docker.internal:3306/peacock_db?charset=utf8mb4" \
+  --name peacock-backend-container \
   peacock-backend
 ```
-
----
-
-## 🚂 Railway Deployment
-
-Railway automatically injects environment variables for connected MySQL plugins.
-
-### Required Environment Variables on Railway:
-- `MYSQL_URL` or `DATABASE_URL`: Automatically provided by Railway's MySQL plugin. The application auto-detects `mysql://` and converts it to `mysql+pymysql://`.
-- `PORT`: Automatically provided by Railway (e.g. `8080`).
-- `SECRET_KEY`: A secure random secret key (e.g., generated with `openssl rand -hex 32`).
-- `FERNET_KEY`: (Optional) Derived from `SECRET_KEY` if omitted.
-
-### Railway Configuration (`backend/railway.json`):
-```json
-{
-  "$schema": "https://railway.com/railway.schema.json",
-  "build": {
-    "builder": "DOCKERFILE",
-    "dockerfilePath": "backend/Dockerfile"
-  },
-  "deploy": {
-    "startCommand": "./entrypoint.sh",
-    "healthcheckPath": "/health",
-    "healthcheckTimeout": 300,
-    "restartPolicyType": "ON_FAILURE",
-    "restartPolicyMaxRetries": 10
-  }
-}
-```
-
-The container automatically executes `backend/entrypoint.sh`, which:
-1. Waits for MySQL to be healthy.
-2. Applies Alembic migrations (`alembic upgrade head`).
-3. Seeds default venues, food items, and demo accounts (if database is newly initialized).
-4. Launches Uvicorn on `0.0.0.0:$PORT`.

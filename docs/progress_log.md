@@ -115,36 +115,30 @@ This log is continuously updated with every completed action, phase, and context
 - **Current Context**:
   - All requirements of Section 8.2 and Section 9 are completely satisfied and verified.
 
-### [2026-11-21 01:25] - Phase 7: Docker & Railway Production Deployment Infrastructure
-- **Actions Completed**:
-  - Configured Railway database integration in `app/core/config.py`:
-    - Auto-normalization of Railway `MYSQL_URL` / `DATABASE_URL` (`mysql://` -> `mysql+pymysql://`).
-    - Support for Railway MySQL plugin environment variables (`MYSQLHOST`, `MYSQLPORT`, `MYSQLUSER`, `MYSQLPASSWORD`, `MYSQLDATABASE`, `PORT`).
-    - Added native readiness probe `scripts/wait_for_db.py` to prevent startup race conditions.
-  - Added Railway/Docker healthcheck endpoint `/health` returning status and service version.
-  - Implemented Backend Container Configuration in `backend/`:
-    - `backend/Dockerfile`: Multi-stage Python 3.12-slim container.
-    - `backend/entrypoint.sh`: Wait for MySQL, run Alembic migrations, execute idempotent data seeder, start Uvicorn.
-    - `backend/railway.json`: Railway service deployment definition.
-    - `backend/requirements.txt`: Python package requirements.
-    - `backend/.dockerignore`: Optimized build exclusion list.
-    - `backend/README.md`: Backend service deployment guide.
-  - Implemented Frontend Gateway Configuration in `frontend/`:
-    - `frontend/Dockerfile`: Nginx Alpine edge proxy and static asset server.
-    - `frontend/nginx.conf`: Nginx master configuration with gzip, security headers, and caching rules.
-    - `frontend/nginx.conf.template`: Dynamic Nginx template with `$PORT` and `$BACKEND_URL` substitution.
-    - `frontend/entrypoint.sh`: Runtime envsubst and Nginx daemon launcher.
-    - `frontend/railway.json`: Railway frontend service deployment definition.
-    - `frontend/.dockerignore`: Frontend build exclusion list.
-    - `frontend/README.md`: Frontend gateway deployment guide.
-  - Implemented Unified Root Deployment & Local Orchestration:
-    - `Dockerfile`: Production multi-stage container for single-service Railway deployment.
-    - `entrypoint.sh`: Root container entrypoint.
-    - `railway.json` & `railway.toml`: Root Railway configuration files.
-    - `docker-compose.yml`: Local full-stack orchestration for MySQL 8.0, Backend, and Frontend Nginx with health checks and persistent volume sharing.
-    - `.dockerignore`: Root container build exclusions.
-    - `docs/RAILWAY_DEPLOYMENT_GUIDE.md`: Comprehensive step-by-step Railway and Docker deployment handbook.
-  - Expanded automated test suite to 41 passing tests (covering `/health` and Railway URL normalization).
-- **Current Context**:
-  - The PEACOCK wedding management system is fully equipped for seamless deployment to Railway and containerized execution with zero manual configuration.
+---
 
+### Update: Docker & Railway Production Cloud Architecture
+
+- **Railway Database Compatibility:**
+  - Implemented dynamic database URL transformation in `app/core/config.py` using Pydantic `model_validator(mode="after")`.
+  - Automatically translates Railway MySQL URL scheme (`mysql://` -> `mysql+pymysql://`) and auto-appends `charset=utf8mb4`.
+  - Seamlessly handles Railway variables `DATABASE_URL`, `MYSQL_URL`, or individual parameters (`MYSQLHOST`, `MYSQLPORT`, `MYSQLUSER`, `MYSQLPASSWORD`, `MYSQLDATABASE`).
+  - Added dynamic port detection reading Railway's injected `$PORT`.
+- **System Healthcheck Endpoint:**
+  - Added `GET /health` in `app/main.py` returning `{"status": "healthy", "service": "peacock", "version": "1.0.0"}` for container readiness and Railway service monitoring.
+- **Backend Service (`backend/`):**
+  - Created `backend/Dockerfile` based on `python:3.11-slim` with MySQL compilation headers, `curl`, and cached package installation.
+  - Created `backend/entrypoint.sh` featuring a 30-attempt database connection retry loop, Alembic schema checks, automatic initial seed script execution (`python scripts/seed_data.py`), and multi-worker Uvicorn startup.
+  - Created `backend/railway.json` configuring Railway builder `DOCKERFILE` and healthcheck settings.
+  - Created `backend/requirements.txt`, `backend/run.py`, and `backend/.dockerignore`.
+- **Frontend Service (`frontend/`):**
+  - Created `frontend/Dockerfile` based on `nginx:alpine` with `envsubst` runtime templating.
+  - Created `frontend/nginx.conf.template` with dynamic `${PORT}` and `${BACKEND_URL}` substitution, 30-day static asset caching for `/static/`, gzip compression, WebSocket proxying, and `/healthz` healthchecks.
+  - Created Peacock-branded fallback error page `frontend/50x.html` utilizing official Peacock color tokens.
+  - Created `frontend/entrypoint.sh`, `frontend/railway.json`, and `frontend/.dockerignore`.
+  - Synced static brand assets and templates to `frontend/static/` for standalone build contexts.
+- **Root Unified & Docker Compose Deployment:**
+  - Created root `Dockerfile` and `entrypoint.sh` for 1-click Railway full-stack deployment.
+  - Created `docker-compose.yml` orchestrating MySQL 8.0, Backend, and Frontend reverse proxy on `peacock_network` with healthchecks.
+  - Created root `railway.json` and optimized `.dockerignore`.
+  - Added comprehensive `docs/DEPLOYMENT_GUIDE.md`.

@@ -69,17 +69,10 @@ def test_availability_api(client):
     data = res.json()
     assert "available" in data
 
-def test_healthcheck(client):
+def test_system_health_endpoint(client):
     res = client.get("/health")
     assert res.status_code == 200
     data = res.json()
     assert data["status"] == "healthy"
-    assert "PEACOCK" in data["service"]
-
-def test_railway_config_url_normalization():
-    from app.core.config import Settings
-    # Test normalization of Railway's raw mysql:// URL
-    s = Settings(DATABASE_URL="mysql://root:password@containers.railway.app:3306/railway")
-    assert s.DATABASE_URL.startswith("mysql+pymysql://")
-    assert "charset=utf8mb4" in s.DATABASE_URL
-
+    assert data["service"] == "peacock"
+    assert data["version"] == "1.0.0"

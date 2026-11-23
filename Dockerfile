@@ -1,54 +1,50 @@
-# Multi-stage production Dockerfile for PEACOCK Unified Application
-# Supports standalone single-service Railway deployment and Docker Compose
+# ==============================================================================
+# PEACOCK - Smart Wedding Reception Management System
+# Full-Stack Unified Dockerfile (Single-Container Production & Railway)
+# ==============================================================================
 
-# --- Stage 1: Build Dependencies ---
-FROM python:3.12-slim AS builder
+FROM python:3.11-slim
 
-WORKDIR /build
+# Prevent Python buffering & pyc bytecode generation
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app \
+    PORT=8000
 
+# Install runtime utilities
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
     gcc \
+    libpq-dev \
     default-libmysqlclient-dev \
     pkg-config \
-    curl \
     && rm -rf /var/lib/apt/lists/*
-
-COPY requirements.txt .
-RUN pip install --no-cache-dir --user -r requirements.txt
-
-# --- Stage 2: Final Runtime Image ---
-FROM python:3.12-slim
 
 WORKDIR /app
 
-# Install runtime database client libraries and utilities
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libmariadb3 \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
-
-# Copy installed Python packages from builder
-COPY --from=builder /root/.local /root/.local
-ENV PATH=/root/.local/bin:$PATH
-ENV PYTHONUNBUFFERED=1
-ENV PYTHONDONTWRITEBYTECODE=1
-
-# Copy application files
+# Copy dependency specifications and install
 COPY requirements.txt .
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt
+
+# Copy application code, migrations, seed data, and entrypoint
+COPY app/ ./app/
+COPY alembic/ ./alembic/
 COPY alembic.ini .
-COPY alembic alembic
-COPY app app
-COPY scripts scripts
-COPY entrypoint.sh entrypoint.sh
+COPY scripts/ ./scripts/
+COPY media/ ./media/
+COPY run.py .
+COPY entrypoint.sh .
 
-# Create persistent media directories and make entrypoint executable
-RUN mkdir -p media/venues media/packages media/vendors media/invitations media/payment_receipts \
-    && chmod +x entrypoint.sh
+# Ensure directory permissions
+RUN mkdir -p media/venues media/packages media/vendors media/invitations media/payment_receipts && \
+    chmod +x entrypoint.sh
 
+# Dynamic application port
 EXPOSE 8000
 
-# Health check against FastAPI /health endpoint
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD curl -f http://localhost:${PORT:-8000}/health || exit 1
+# Healthcheck
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD curl -f http://localhost:${PORT}/health || exit 1
 
-ENTRYPOINT ["./entrypoint.sh"]
+ENTRYPOINT ["/bin/sh", "./entrypoint.sh"]

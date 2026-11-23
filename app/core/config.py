@@ -13,11 +13,13 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours
     
     MYSQL_USER: str = "root"
-    MYSQL_PASSWORD: str = "root"
-    MYSQL_HOST: str = "127.0.0.1"
+    MYSQL_PASSWORD: str = "COOVgRGDSdAfutaZCPXuBABaohETRQis"
+    MYSQL_HOST: str = "mysql.railway.internal"
     MYSQL_PORT: int = 3306
-    MYSQL_DB: str = "peacock_db"
-    DATABASE_URL: str = "mysql+pymysql://root:root@127.0.0.1:3306/peacock_db?charset=utf8mb4"
+    MYSQL_DB: str = "railway"
+    DATABASE_URL: str = "mysql://root:COOVgRGDSdAfutaZCPXuBABaohETRQis@mysql.railway.internal:3306/railway"
+    LOCAL_DATABASE_URL: str = "mysql+pymysql://root:root@127.0.0.1:3306/peacock_db?charset=utf8mb4"
+    PORT: int = 8000
     
     BASE_DIR: Path = BASE_DIR
     UPLOAD_DIR: Path = BASE_DIR / "media"
@@ -34,62 +36,65 @@ class Settings(BaseSettings):
     KPAY_NAME: str = "PEACOCK WEDDING SERVICES"
     KPAY_QR_IMAGE: str = "/static/images/kpay_qr.png"
 
-    PORT: int = 8000
-    HOST: str = "0.0.0.0"
-    ENVIRONMENT: str = "development"
+    @model_validator(mode="after")
+    def compute_database_url_and_port(self) -> "Settings":
+        import re
+        import socket
 
-    @model_validator(mode="before")
-    @classmethod
-    def assemble_db_connection(cls, data: Any) -> Any:
-        if isinstance(data, dict):
-            # 1. Resolve PORT from environment if provided by Railway
-            port_env = os.getenv("PORT")
-            if port_env and not data.get("PORT"):
-                try:
-                    data["PORT"] = int(port_env)
-                except ValueError:
-                    pass
-            
-            # 2. Check for Railway MYSQL_URL or DATABASE_URL
-            raw_url = (
-                data.get("DATABASE_URL")
-                or data.get("MYSQL_URL")
-                or os.getenv("DATABASE_URL")
-                or os.getenv("MYSQL_URL")
-                or os.getenv("DATABASE_PUBLIC_URL")
-            )
-            
-            # If explicit raw URL is found, normalize it for PyMySQL
-            if raw_url and raw_url != "mysql+pymysql://root:root@127.0.0.1:3306/peacock_db?charset=utf8mb4":
-                if raw_url.startswith("mysql://"):
-                    raw_url = raw_url.replace("mysql://", "mysql+pymysql://", 1)
-                if "?" not in raw_url:
-                    raw_url = f"{raw_url}?charset=utf8mb4"
-                data["DATABASE_URL"] = raw_url
-            else:
-                # 3. Check for individual Railway environment variables:
-                # Railway MySQL plugin provides: MYSQLHOST, MYSQLPORT, MYSQLUSER, MYSQLPASSWORD, MYSQLDATABASE
-                railway_host = os.getenv("MYSQLHOST") or os.getenv("MYSQL_HOST")
-                railway_port = os.getenv("MYSQLPORT") or os.getenv("MYSQL_PORT")
-                railway_user = os.getenv("MYSQLUSER") or os.getenv("MYSQL_USER")
-                railway_pass = os.getenv("MYSQLPASSWORD") or os.getenv("MYSQL_PASSWORD")
-                railway_db = os.getenv("MYSQLDATABASE") or os.getenv("MYSQL_DB")
-                
-                if railway_host or railway_user:
-                    host = railway_host or "127.0.0.1"
-                    port = int(railway_port or 3306)
-                    user = railway_user or "root"
-                    password = railway_pass or "root"
-                    db = railway_db or "peacock_db"
-                    
-                    data["MYSQL_HOST"] = host
-                    data["MYSQL_PORT"] = port
-                    data["MYSQL_USER"] = user
-                    data["MYSQL_PASSWORD"] = password
-                    data["MYSQL_DB"] = db
-                    data["DATABASE_URL"] = f"mysql+pymysql://{user}:{password}@{host}:{port}/{db}?charset=utf8mb4"
-                    
-        return data
+        # Dynamic port detection for Railway and Docker
+        if "PORT" in os.environ:
+            try:
+                self.PORT = int(os.environ["PORT"])
+            except ValueError:
+                pass
+
+        # Dynamic Database URL detection: supports Railway MySQL and PostgreSQL variables
+        raw_url = (
+            os.environ.get("DATABASE_URL")
+            or os.environ.get("MYSQL_URL")
+            or os.environ.get("POSTGRES_URL")
+            or os.environ.get("DATABASE_PUBLIC_URL")
+            or os.environ.get("DATABASE_PRIVATE_URL")
+            or self.DATABASE_URL
+        )
+
+        # Check if individual Railway MySQL variables are present
+        if not raw_url and os.environ.get("MYSQLHOST"):
+            host = os.environ.get("MYSQLHOST", self.MYSQL_HOST)
+            port = os.environ.get("MYSQLPORT", str(self.MYSQL_PORT))
+            user = os.environ.get("MYSQLUSER", self.MYSQL_USER)
+            password = os.environ.get("MYSQLPASSWORD", self.MYSQL_PASSWORD)
+            database = os.environ.get("MYSQLDATABASE", self.MYSQL_DB)
+            raw_url = f"mysql+pymysql://{user}:{password}@{host}:{port}/{database}"
+
+        # If Railway private domain mysql.railway.internal is specified but unreachable locally,
+        # fallback to local database for local development/testing outside Railway
+        if "mysql.railway.internal" in raw_url:
+            try:
+                socket.gethostbyname("mysql.railway.internal")
+            except Exception:
+                raw_url = os.environ.get("LOCAL_DATABASE_URL") or self.LOCAL_DATABASE_URL
+
+        # Railway / Heroku often supply 'postgres://' which SQLAlchemy 1.4+ / 2.0 requires as 'postgresql://'
+        if raw_url.startswith("postgres://"):
+            raw_url = "postgresql://" + raw_url[len("postgres://"):]
+
+        # For MySQL driver normalization (SQLAlchemy requires 'mysql+pymysql://')
+        if raw_url.startswith("mysql://"):
+            raw_url = "mysql+pymysql://" + raw_url[len("mysql://"):]
+        elif raw_url.startswith("mysql2://"):
+            raw_url = "mysql+pymysql://" + raw_url[len("mysql2://"):]
+
+        # Charset parameter is MySQL-specific; strip if present on PostgreSQL, ensure present on MySQL
+        if "postgresql" in raw_url:
+            raw_url = re.sub(r'[\?&]charset=[^&]+', '', raw_url)
+            if raw_url.endswith("?"):
+                raw_url = raw_url[:-1]
+        elif "mysql" in raw_url and "charset=" not in raw_url:
+            raw_url += ("&" if "?" in raw_url else "?") + "charset=utf8mb4"
+
+        self.DATABASE_URL = raw_url
+        return self
 
     model_config = SettingsConfigDict(
         env_file=str(BASE_DIR / ".env"),

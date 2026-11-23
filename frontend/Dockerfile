@@ -1,29 +1,31 @@
-# Production Nginx reverse-proxy and static asset server for PEACOCK Frontend
+# ==============================================================================
+# PEACOCK - Smart Wedding Reception Management System
+# Frontend Nginx Dockerfile (Optimized for Railway & Production)
+# ==============================================================================
+
 FROM nginx:alpine
 
-# Remove default nginx configurations
-RUN rm -f /etc/nginx/conf.d/default.conf
+# Install gettext (envsubst) and curl for healthcheck
+RUN apk add --no-cache gettext curl
 
-# Copy Nginx template for runtime PORT and BACKEND_URL variable substitution
-COPY frontend/nginx.conf.template /etc/nginx/templates/default.conf.template
-COPY frontend/nginx.conf /etc/nginx/nginx.conf
+# Default environment variables
+ENV PORT=80 \
+    BACKEND_URL=http://backend:8000
 
-# Copy static assets and media files from the application
-COPY app/static /usr/share/nginx/html/static
-COPY media /usr/share/nginx/html/media
+# Copy static assets and custom branded error page
+COPY static /usr/share/nginx/html/static
+COPY 50x.html /usr/share/nginx/html/50x.html
 
-# Copy frontend entrypoint script
-COPY frontend/entrypoint.sh /entrypoint.sh
+# Copy Nginx template and entrypoint
+COPY nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
-# Default environment variables for Railway and Docker
-ENV PORT=80
-ENV BACKEND_URL=http://backend:8000
-
+# Expose default port
 EXPOSE 80
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD wget -qO- http://localhost:${PORT}/health || exit 1
+# Container healthcheck using Railway /healthz endpoint
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:${PORT}/healthz || exit 1
 
 ENTRYPOINT ["/entrypoint.sh"]

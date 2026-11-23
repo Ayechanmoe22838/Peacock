@@ -1,86 +1,74 @@
-version: '3.8'
-
 services:
-  # ========================================================
-  # 1. MySQL Database Service
-  # ========================================================
-  db:
+  # ============================================================================
+  # 1. MySQL Database Service (8.0)
+  # ============================================================================
+  mysql:
     image: mysql:8.0
     container_name: peacock_mysql
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: peacock_db
-      MYSQL_USER: peacock_user
-      MYSQL_PASSWORD: peacock_secure_pass_2026
+      MYSQL_ROOT_PASSWORD: COOVgRGDSdAfutaZCPXuBABaohETRQis
+      MYSQL_DATABASE: railway
+      MYSQL_USER: root
+      MYSQL_PASSWORD: COOVgRGDSdAfutaZCPXuBABaohETRQis
     ports:
-      - "3307:3306"
+      - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
-      interval: 5s
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "--password=COOVgRGDSdAfutaZCPXuBABaohETRQis"]
+      interval: 10s
       timeout: 5s
-      retries: 10
-      start_period: 10s
+      retries: 5
+      start_period: 20s
     networks:
       - peacock_network
 
-  # ========================================================
-  # 2. Backend Application Service (FastAPI)
-  # ========================================================
+  # ============================================================================
+  # 2. FastAPI Backend Service
+  # ============================================================================
   backend:
     build:
       context: .
       dockerfile: backend/Dockerfile
     container_name: peacock_backend
     restart: always
-    depends_on:
-      db:
-        condition: service_healthy
     environment:
-      - PORT=8000
-      - HOST=0.0.0.0
-      - ENVIRONMENT=production
-      - MYSQL_HOST=db
-      - MYSQL_PORT=3306
-      - MYSQL_USER=root
-      - MYSQL_PASSWORD=root
-      - MYSQL_DB=peacock_db
-      - DATABASE_URL=mysql+pymysql://root:root@db:3306/peacock_db?charset=utf8mb4
-      - SECRET_KEY=peacock-secret-key-secure-wedding-system-2026
+      PORT: 8000
+      DATABASE_URL: mysql+pymysql://root:COOVgRGDSdAfutaZCPXuBABaohETRQis@mysql:3306/railway?charset=utf8mb4
+      SECRET_KEY: peacock-secret-key-secure-wedding-system-2026
+      PROJECT_NAME: Peacock – Smart Wedding Reception Management System
     ports:
       - "8000:8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
     volumes:
-      - peacock_media:/app/media
+      - ./media:/app/media
     networks:
       - peacock_network
 
-  # ========================================================
-  # 3. Frontend Gateway Service (Nginx Reverse Proxy)
-  # ========================================================
+  # ============================================================================
+  # 3. Frontend Nginx Reverse Proxy Service
+  # ============================================================================
   frontend:
     build:
-      context: .
-      dockerfile: frontend/Dockerfile
+      context: ./frontend
+      dockerfile: Dockerfile
     container_name: peacock_frontend
     restart: always
-    depends_on:
-      - backend
     environment:
-      - PORT=80
-      - BACKEND_URL=http://backend:8000
+      PORT: 80
+      BACKEND_URL: http://backend:8000
     ports:
       - "80:80"
-    volumes:
-      - peacock_media:/usr/share/nginx/html/media:ro
+    depends_on:
+      - backend
     networks:
       - peacock_network
 
 volumes:
   mysql_data:
-    driver: local
-  peacock_media:
     driver: local
 
 networks:

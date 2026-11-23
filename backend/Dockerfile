@@ -1,54 +1,54 @@
-# Multi-stage production Dockerfile for PEACOCK Backend Service
-# Compatible with Railway, Render, Fly.io, and Docker Compose
+# ==============================================================================
+# PEACOCK - Smart Wedding Reception Management System
+# Backend Dockerfile (Optimized for Railway & Production)
+# ==============================================================================
 
-# --- Stage 1: Build Dependencies ---
-FROM python:3.12-slim AS builder
+FROM python:3.11-slim
 
-WORKDIR /build
+# Prevent Python from buffering stdout/stderr and writing .pyc files
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app \
+    PORT=8000
 
+# Install system runtime & compilation tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
     gcc \
+    libpq-dev \
     default-libmysqlclient-dev \
     pkg-config \
-    curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir --user -r requirements.txt
-
-# --- Stage 2: Final Runtime Image ---
-FROM python:3.12-slim
-
+# Set working directory
 WORKDIR /app
 
-# Install runtime database client libraries and utilities
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libmariadb3 \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+# Copy dependency specifications first for Docker layer caching
+COPY requirements.txt .
 
-# Copy installed Python packages from builder
-COPY --from=builder /root/.local /root/.local
-ENV PATH=/root/.local/bin:$PATH
-ENV PYTHONUNBUFFERED=1
-ENV PYTHONDONTWRITEBYTECODE=1
+# Install Python dependencies
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt
 
-# Copy project files
+# Copy application code, database migrations, and seed scripts
+COPY app/ ./app/
+COPY alembic/ ./alembic/
 COPY alembic.ini .
-COPY alembic alembic
-COPY app app
-COPY scripts scripts
-COPY backend/entrypoint.sh entrypoint.sh
+COPY scripts/ ./scripts/
+COPY media/ ./media/
+COPY run.py .
+COPY backend/entrypoint.sh ./entrypoint.sh
 
-# Ensure upload media directories exist and set script permissions
-RUN mkdir -p media/venues media/packages media/vendors media/invitations media/payment_receipts \
-    && chmod +x entrypoint.sh
+# Ensure required media directories exist and set execution permissions
+RUN mkdir -p media/venues media/packages media/vendors media/invitations media/payment_receipts && \
+    chmod +x ./entrypoint.sh
 
-# Default Railway/Docker port
+# Expose dynamic application port (Railway binds to $PORT)
 EXPOSE 8000
 
-# Health check against FastAPI /health endpoint
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD curl -f http://localhost:${PORT:-8000}/health || exit 1
+# Container healthcheck using Railway /health endpoint
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD curl -f http://localhost:${PORT}/health || exit 1
 
-ENTRYPOINT ["./entrypoint.sh"]
+# Start container via entrypoint
+ENTRYPOINT ["/bin/sh", "./entrypoint.sh"]

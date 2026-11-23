@@ -2,31 +2,21 @@
 set -e
 
 echo "=========================================================="
-echo "🦚 PEACOCK WEDDING SYSTEM – BACKEND INITIALIZATION"
+echo "🦚 Starting PEACOCK Backend Service"
+echo "Port: ${PORT:-8000}"
 echo "=========================================================="
 
-# 1. Wait for MySQL to become ready
-echo "⏳ Checking database connectivity..."
-python scripts/wait_for_db.py || {
-    echo "⚠️ Database wait failed or timed out, continuing startup..."
-}
+# Check and wait for database connection (up to 30 attempts)
+python scripts/wait_for_db.py || echo "⚠️ Database check completed with notice. Proceeding..."
 
-# 2. Run Database Migrations (Alembic)
-echo "🔄 Running database migrations (Alembic)..."
-alembic upgrade head || {
-    echo "⚠️ Alembic upgrade finished with notice; FastAPI will ensure schemas on startup."
-}
+# Run database migrations with Alembic
+echo "🔄 Running database schema checks and migrations..."
+python -m alembic upgrade head || echo "⚠️ Alembic migration notice: already up to date or initial tables present."
 
-# 3. Seed Initial Demo Data (Venues, Admin, Menus, Cards)
-echo "🌱 Seeding initial demo data (idempotent)..."
-python scripts/seed_data.py || {
-    echo "⚠️ Seed data notice (continuing)..."
-}
+# Auto-seed database with default admin, customers, menus, and invitation templates if empty
+echo "🌱 Checking and seeding initial data if needed..."
+python scripts/seed_data.py || echo "⚠️ Seed script completed or skipped."
 
-# 4. Start Uvicorn Server
-PORT="${PORT:-8000}"
-HOST="${HOST:-0.0.0.0}"
-WORKERS="${WORKERS:-2}"
-
-echo "🚀 Starting Uvicorn server on http://${HOST}:${PORT} with ${WORKERS} worker(s)..."
-exec uvicorn app.main:app --host "${HOST}" --port "${PORT}" --workers "${WORKERS}"
+# Launch FastAPI with Uvicorn on dynamic Railway $PORT
+echo "🚀 Launching Uvicorn ASGI server on port ${PORT:-8000}..."
+exec uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}" --workers 2

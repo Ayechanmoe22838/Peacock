@@ -1,56 +1,89 @@
+# ==============================================================================
+# PEACOCK - Frontend Nginx Configuration Template
+# Dynamic variables: ${PORT}, ${BACKEND_URL}, ${BACKEND_HOST}
+# ==============================================================================
+
 server {
     listen ${PORT};
     server_name _;
 
+    # Performance: Enable Gzip Compression
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 6;
+    gzip_min_length 256;
+    gzip_types
+        text/plain
+        text/css
+        text/xml
+        text/javascript
+        application/json
+        application/javascript
+        application/x-javascript
+        application/xml
+        application/xml+rss
+        image/svg+xml;
+
+    # Client body limit for file uploads (invitations, receipts, photos)
     client_max_body_size 25M;
 
-    # Security Headers
-    add_header X-Frame-Options "SAMEORIGIN" always;
-    add_header X-Content-Type-Options "nosniff" always;
-    add_header X-XSS-Protection "1; mode=block" always;
-    add_header Referrer-Policy "no-referrer-when-downgrade" always;
+    # DNS Resolver for dynamic upstream proxying (Docker, Railway, and public DNS)
+    resolver 127.0.0.11 8.8.8.8 1.1.1.1 valid=30s ipv6=off;
 
-    # Health Check Endpoint
-    location /health {
-        access_log off;
-        default_type application/json;
-        return 200 '{"status":"healthy","service":"PEACOCK Frontend Gateway"}';
-    }
-
-    # Static Assets with aggressive caching (CSS, JS, Fonts, Images)
+    # Static Assets Direct Serving with Aggressive Caching
     location /static/ {
         alias /usr/share/nginx/html/static/;
-        expires 7d;
-        add_header Cache-Control "public, max-age=604800, immutable";
+        expires 30d;
+        add_header Cache-Control "public, max-age=2592000, immutable";
         access_log off;
+        try_files $uri =404;
     }
 
-    # Media Uploads (Receipts, Venue photos)
-    location /media/ {
-        alias /usr/share/nginx/html/media/;
-        expires 1d;
-        add_header Cache-Control "public, max-age=86400";
+    # Frontend Healthcheck for Railway Monitoring
+    location = /healthz {
+        access_log off;
+        default_type application/json;
+        return 200 '{"status":"healthy","service":"peacock-frontend"}\n';
     }
 
-    # Reverse Proxy to FastAPI Backend Service
+    # Proxy all dynamic requests to FastAPI Backend
     location / {
-        proxy_pass ${BACKEND_URL};
+        set $upstream "${BACKEND_URL}";
+        proxy_pass $upstream;
         proxy_http_version 1.1;
 
-        proxy_set_header Host $host;
+        # WebSocket support
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+
+        # SSL SNI support for HTTPS Railway backends
+        proxy_ssl_server_name on;
+        proxy_ssl_name ${BACKEND_HOST};
+        proxy_ssl_protocols TLSv1.2 TLSv1.3;
+
+        # Standard Proxy Headers
+        proxy_set_header Host ${BACKEND_HOST};
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header X-Forwarded-Host $host;
         proxy_set_header X-Forwarded-Port $server_port;
 
-        # WebSocket support
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
+        # Timeouts for database-intensive queries or PDF generation
+        proxy_connect_timeout 30s;
+        proxy_send_timeout 120s;
+        proxy_read_timeout 120s;
+        proxy_buffering on;
+        proxy_buffer_size 128k;
+        proxy_buffers 4 256k;
+        proxy_busy_buffers_size 256k;
+    }
 
-        # Timeouts
-        proxy_connect_timeout 60s;
-        proxy_send_timeout 60s;
-        proxy_read_timeout 60s;
+    # Custom branded error pages
+    error_page 500 502 503 504 /50x.html;
+    location = /50x.html {
+        root /usr/share/nginx/html;
+        internal;
     }
 }

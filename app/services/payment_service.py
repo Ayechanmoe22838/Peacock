@@ -98,6 +98,7 @@ def verify_payment(
         payment.verified_by = admin_id
         payment.verified_at = datetime.utcnow()
         payment.admin_notes = admin_notes or "Payment verified against official merchant account."
+        db.flush()
 
         # Re-sum all verified payments for this booking
         verified_payments = db.query(models.Payment).filter(

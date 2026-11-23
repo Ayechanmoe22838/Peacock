@@ -3,11 +3,11 @@ __pycache__
 *.pyo
 *.pyd
 .pytest_cache
-tests
+.coverage
+htmlcov
 .env
 .git
 .gitignore
-extracted_assets
-*.zip
 .vscode
 .idea
+*.log
