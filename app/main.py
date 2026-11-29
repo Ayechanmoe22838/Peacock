@@ -43,15 +43,6 @@ app.include_router(public.router)
 app.include_router(customer.router)
 app.include_router(admin.router)
 
-# Healthcheck Endpoint for Railway and Docker
-@app.get("/health", tags=["System"])
-async def health_check():
-    return {
-        "status": "healthy",
-        "service": "peacock",
-        "version": "1.0.0"
-    }
-
 # Custom 404 Error Handler
 @app.exception_handler(404)
 async def custom_404_handler(request: Request, exc):

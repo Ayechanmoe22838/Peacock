@@ -68,11 +68,3 @@ def test_availability_api(client):
     assert res.status_code == 200
     data = res.json()
     assert "available" in data
-
-def test_system_health_endpoint(client):
-    res = client.get("/health")
-    assert res.status_code == 200
-    data = res.json()
-    assert data["status"] == "healthy"
-    assert data["service"] == "peacock"
-    assert data["version"] == "1.0.0"

@@ -8,7 +8,6 @@
 
 - **Backend:** Python 3.14+, FastAPI, SQLAlchemy 2.0 ORM, PyMySQL, Alembic migrations, Pydantic Settings, Cryptography (Fernet AES authenticated encryption), bcrypt password hashing, python-jose, ReportLab (PDF export).
 - **Frontend:** HTML5, CSS3, JavaScript (ES6+), Jinja2 Server-Side Templates, Bootstrap 5, Bootstrap Icons, Chart.js.
-- **Reverse Proxy & Containers:** Nginx Alpine, Docker multi-stage builds, Docker Compose, Railway Cloud deployment (`railway.json`).
 - **Database:** MySQL 8.x (`utf8mb4` encoding, InnoDB engine, strict decimal calculations for currency in MMK).
 - **UI/UX Design:** Tailored using `ui-ux-pro-max-skill` adhering strictly to the official Peacock brand palette:
   - **Royal Peacock Blue:** `#063B78`
@@ -132,28 +131,7 @@ Open your browser to: **[http://127.0.0.1:8000](http://127.0.0.1:8000)**
 
 ---
 
-## 6. Docker & Railway Deployment
-
-The project provides complete production-grade container and cloud configurations:
-
-### Option 1: Local Docker Compose (Full Stack)
-Orchestrates MySQL 8.0, FastAPI backend, and Nginx reverse proxy with a single command:
-```bash
-docker compose up -d --build
-```
-- Web Application / Nginx: `http://localhost:80`
-- FastAPI Backend direct: `http://localhost:8000`
-- Backend Healthcheck: `http://localhost:8000/health`
-- Frontend Healthcheck: `http://localhost/healthz`
-
-### Option 2: Railway Cloud Deployment
-- **Unified 1-Click Deployment:** Connect GitHub repo to Railway, provision MySQL, and deploy with root `Dockerfile` and `railway.json`.
-- **Microservices Deployment:** Deploy `backend/` as a Python FastAPI service and `frontend/` as an Nginx CDN/proxy service.
-- See detailed instructions in the [Production Deployment Guide](docs/DEPLOYMENT_GUIDE.md).
-
----
-
-## 7. Running Automated Tests
+## 6. Running Automated Tests
 
 Run the full pytest suite:
 ```bash
