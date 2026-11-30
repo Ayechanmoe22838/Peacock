@@ -163,3 +163,4 @@ Detailed technical documentation (all 18 required documents) is available in the
 18. [Future Enhancements](docs/FUTURE_ENHANCEMENTS.md)
 - [Stage Development Log (Stages 1-11)](docs/STAGE_DEVELOPMENT_LOG.md)
 - [Progress Log](docs/progress_log.md)
+- [Render Deployment Guide](docs/RENDER_DEPLOYMENT.md)

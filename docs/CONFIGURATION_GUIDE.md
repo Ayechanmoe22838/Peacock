@@ -20,14 +20,20 @@ The application loads environment variables at startup via `pydantic-settings` f
 | `MYSQL_HOST` | **Yes** | `127.0.0.1` | MySQL server host address |
 | `MYSQL_PORT` | No | `3306` | MySQL server port |
 | `MYSQL_DB` | **Yes** | `peacock_db` | Target database name |
-| `DATABASE_URL` | No | *Computed from above* | Full SQLAlchemy database connection string |
+| `DATABASE_URL` | No | *Local MySQL URL* | Full SQLAlchemy connection string. Render PostgreSQL URLs are also supported. |
 | `UPLOAD_DIR` | No | `media` | Local file system folder for receipt and image uploads |
 | `CURRENCY_CODE` | No | `MMK` | ISO 4217 Currency Code for Myanmar Kyats |
 | `CURRENCY_SYMBOL` | No | `Ks` | Display symbol for prices and statements |
 | `FERNET_KEY` | No | *Optional override* | 32-byte Base64-encoded key for phone number encryption |
-| `ADMIN_EMAIL` | No | `admin@peacock.com` | Default super-admin email seeded at startup |
-| `ADMIN_PASSWORD` | No | `AdminPassword123!` | Initial admin password (change immediately after first login) |
-| `ADMIN_NAME` | No | `Peacock Administrator` | Initial administrator display name |
+| `ADMIN_EMAIL` | No | `admin@peacock.com` | Email used by `scripts/create_admin.py` |
+| `ADMIN_PASSWORD` | No | `AdminPassword123!` | Initial password used by `scripts/create_admin.py`; set a unique production password |
+| `ADMIN_NAME` | No | `Peacock Administrator` | Display name used by `scripts/create_admin.py` |
+| `ADMIN_PHONE` | No | Empty | Phone number encrypted and saved by `scripts/create_admin.py` |
+
+The application does not create an administrator automatically. Run
+`python scripts/create_admin.py` once after the database is available. For
+Render deployment steps, including production environment settings, see the
+[Render Deployment Guide](RENDER_DEPLOYMENT.md).
 
 ---
 

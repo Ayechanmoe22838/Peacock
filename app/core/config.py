@@ -1,8 +1,18 @@
 import os
 from pathlib import Path
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
+
+
+def normalize_database_url(value: str) -> str:
+    if value.startswith("postgres://"):
+        return "postgresql+psycopg://" + value[len("postgres://"):]
+    if value.startswith("postgresql://"):
+        return "postgresql+psycopg://" + value[len("postgresql://"):]
+    return value
+
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "Peacock – Smart Wedding Reception Management System"
@@ -26,11 +36,17 @@ class Settings(BaseSettings):
     ADMIN_EMAIL: str = "admin@peacock.com"
     ADMIN_PASSWORD: str = "AdminPassword123!"
     ADMIN_NAME: str = "Peacock Administrator"
+    ADMIN_PHONE: str = ""
     
     # Official KPay account details for customer payment display
     KPAY_PHONE: str = "09450012345"
     KPAY_NAME: str = "PEACOCK WEDDING SERVICES"
     KPAY_QR_IMAGE: str = "/static/images/kpay_qr.png"
+
+    @field_validator("DATABASE_URL", mode="before")
+    @classmethod
+    def normalize_database_url_field(cls, value: str) -> str:
+        return normalize_database_url(value)
 
     model_config = SettingsConfigDict(
         env_file=str(BASE_DIR / ".env"),

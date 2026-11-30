@@ -1,9 +1,12 @@
 import os
 from pathlib import Path
 from fastapi import FastAPI, Request, status
+from fastapi import HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from app.core.templates import render_template
 
 from app.core.config import settings
@@ -42,6 +45,17 @@ app.include_router(auth.router)
 app.include_router(public.router)
 app.include_router(customer.router)
 app.include_router(admin.router)
+
+
+@app.get("/health", tags=["health"])
+def health_check():
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail="Database unavailable") from exc
+    return {"status": "ok"}
+
 
 # Custom 404 Error Handler
 @app.exception_handler(404)
